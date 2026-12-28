@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Zabeth 护理打卡</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Helvetica Neue",sans-serif;background:#f2f4f8;color:#1c1e21;padding-bottom:90px}
+.topbar{background:#fff;padding:10px 14px;border-bottom:1px solid #e3e6ea;font-size:13px}
+.topbar .ok{color:#2e7d32}.topbar .warn{color:#c62828}
+.clock{background:#fff;padding:12px 14px;text-align:center;font-size:17px;font-weight:600;letter-spacing:.5px;border-bottom:1px solid #e3e6ea}
+.clock small{display:block;font-size:12px;font-weight:400;color:#666;margin-top:2px}
+.stats{display:flex;gap:8px;padding:12px 14px}
+.stat{flex:1;background:#fff;border-radius:10px;padding:10px;text-align:center}
+.stat b{display:block;font-size:20px;color:#1565c0}
+.stat span{font-size:11px;color:#888}
+.tabs{display:flex;background:#fff;border-bottom:1px solid #e3e6ea;position:sticky;top:0;z-index:10}
+.tab{flex:1;text-align:center;padding:12px;font-size:14px;color:#666;border-bottom:2px solid transparent}
+.tab.on{color:#1565c0;border-bottom-color:#1565c0;font-weight:600}
+.wrap{padding:12px 14px}
+.hint{background:#e8f0fe;color:#1a56b8;font-size:12px;padding:8px 10px;border-radius:8px;margin-bottom:12px;line-height:1.6}
+.node{background:#fff;border-radius:12px;margin-bottom:12px;overflow:hidden}
+.node-h{padding:10px 12px;background:#f7f8fa;font-size:14px;font-weight:600;border-bottom:1px solid #eee;display:flex;justify-content:space-between}
+.node-h .cnt{font-size:12px;color:#888;font-weight:400}
+.item{display:flex;align-items:center;padding:11px 12px;border-bottom:1px solid #f2f2f2;gap:10px}
+.item:last-child{border-bottom:none}
+.item .box{width:22px;height:22px;border:2px solid #ccc;border-radius:6px;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:14px;color:#fff}
+.item.done .box{background:#43a047;border-color:#43a047}
+.item .nm{flex:1;font-size:14px}
+.item.done .nm{color:#999;text-decoration:line-through}
+.item .ds{font-size:11px;color:#999;margin-top:2px}
+.cal{background:#fff;border-radius:12px;padding:12px;margin-bottom:12px}
+.cal-h{text-align:center;font-size:14px;font-weight:600;margin-bottom:10px}
+.cal-g{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;text-align:center}
+.cal-g .wd{font-size:11px;color:#999;padding:4px 0}
+.day{aspect-ratio:1;border-radius:8px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:12px;background:#f5f6f8;color:#555}
+.day small{font-size:9px;opacity:.8}
+.day.empty{background:transparent}
+.day.today{border:2px solid #1565c0;color:#1565c0;font-weight:700}
+.day.f{background:#43a047;color:#fff}
+.day.p{background:#ffe0b2;color:#a15c00}
+.day.n{background:#ffcdd2;color:#b71c1c}
+.day.sel{outline:2px solid #1565c0}
+.btn{display:block;width:100%;padding:13px;border:none;border-radius:10px;font-size:15px;margin-bottom:10px}
+.btn-g{background:#fff;color:#333;border:1px solid #ddd}
+.btn-d{background:#fff;color:#c62828;border:1px solid #f0c0c0}
+textarea{width:100%;padding:10px;border:1px solid #ddd;border-radius:10px;font-size:14px;min-height:70px;font-family:inherit}
+.note{background:#fff;border-radius:12px;padding:12px;margin-bottom:12px}
+.note h4{font-size:14px;margin-bottom:8px}
+.err{background:#fff3f3;color:#c62828;font-size:12px;padding:10px;border-radius:8px}
+</style>
+</head>
+<body>
+<div class="topbar"><span id="tb">初始化中…</span></div>
+<div class="clock" id="clock">--<small>--</small></div>
+<div class="stats">
+<div class="stat"><b id="s1">0</b><span>连续打卡(天)</span></div>
+<div class="stat"><b id="s2">0/0</b><span>今日完成</span></div>
+<div class="stat"><b id="s3">0</b><span>本周已打(项)</span></div>
+</div>
+<div class="tabs">
+<div class="tab on" data-v="today">今日打卡</div>
+<div class="tab" data-v="cal">总览</div>
+<div class="tab" data-v="help">说明</div>
+</div>
+<div class="wrap" id="view"></div>
+
+<script src="data.js"></script>
+<script>
+/* ===== 云端同步配置 ===== */
+var FB={apiKey:"AIzaSyDaE8IwlYkpCYcMV2_BbXnzoMhzRf49LZE",authDomain:"zabeth-chklist.firebaseapp.com",databaseURL:"https://zabeth-chklist-default-rtdb.asia-southeast1.firebasedatabase.app",projectId:"zabeth-chklist"};
+var ROOM="zabeth2026";
+/* ====================== */
+
+/* 内置兜底：若 data.js 缺失也能显示，避免空白页。
+   有 data.js 时会被其 ITEMS/HISTORY/NOTES 覆盖。 */
+var ITEMS=(typeof ITEMS!=="undefined"&&ITEMS)?ITEMS:[
+{name:"早间喂药",dose:"08:00 药物",node:"早间"},
+{name:"早间喂食",dose:"08:00 主食",node:"早间"},
+{name:"午后喂药",dose:"14:00 药物",node:"午后"},
+{name:"晚间喂药",dose:"20:00 药物",node:"晚间"},
+{name:"晚间喂食",dose:"20:00 主食",node:"晚间"}
+];
+var HISTORY=(typeof HISTORY!=="undefined"&&HISTORY)?HISTORY:{};
+var NOTES=(typeof NOTES!=="undefined"&&NOTES)?NOTES:{};
+
+var LS_T="sb",LS_G="sbg",LS_C="sbc";
+var view="today",selDay="";
+
+function pad(n){return n<10?"0"+n:""+n}
+function dstr(d){return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())}
+function now(){return new Date()}
+function today(){return dstr(now())}
+function wd(d){return["日","一","二","三","四","五","六"][d.getDay()]}
+
+function loadLocal(){try{return JSON.parse(localStorage.getItem(LS_G)||"{}")}catch(e){return{}}}
+function saveLocal(o){try{localStorage.setItem(LS_G,JSON.stringify(o))}catch(e){}}
+function loadToday(){try{return JSON.parse(localStorage.getItem(LS_T)||"null")}catch(e){return null}}
+function saveToday(o){try{localStorage.setItem(LS_T,JSON.stringify(o))}catch(e){}}
+
+function uniq(a){var o=[],s={};a.forEach(function(x){if(!s[x]){s[x]=1;o.push(x)}});return o}
+function allHist(){
+  var h={};Object.keys(HISTORY).forEach(function(k){h[k]=HISTORY[k].slice()});
+  var loc=loadLocal();Object.keys(loc).forEach(function(k){h[k]=uniq((h[k]||[]).concat(loc[k]||[]))});
+  var t=loadToday();if(t&&t.date)h[t.date]=uniq((h[t.date]||[]).concat(t.items||[]));
+  return h;
+}
+function dayItems(d){var h=allHist();return (h[d]||[]).slice().sort(function(a,b){return a-b})}
+function dayNote(d){
+  var n={};try{n=JSON.parse(localStorage.getItem(LS_C)||"{}")}catch(e){}
+  return n[d]||(NOTES[d]||"");
+}
+function setNote(d,v){
+  var n={};try{n=JSON.parse(localStorage.getItem(LS_C)||"{}")}catch(e){}
+  n[d]=v;try{localStorage.setItem(LS_C,JSON.stringify(n))}catch(e){}
+  cloudPush();
+}
+
+function checkDay(){
+  var t=loadToday();
+  if(!t||t.date!==today()){saveToday({date:today(),items:dayItems(today())})}
+}
+
+/* ---------- 云端 ---------- */
+var db=null,cloudOK=false;
+function setTB(txt,cls){var e=document.getElementById("tb");e.textContent=txt;e.className=cls==="warn"?"warn":"ok"}
+function initCloud(){
+  if(!FB.apiKey||!FB.databaseURL||!ROOM){setTB("云端未配置(仅本机)","warn");return}
+  var s=document.createElement("script");
+  s.src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js";
+  s.onload=function(){
+    var s2=document.createElement("script");
+    s2.src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js";
+    s2.onload=function(){
+      try{
+        firebase.initializeApp(FB);
+        db=firebase.database().ref("rooms/"+ROOM);
+        db.on("value",function(sn){pullMerge(sn.val()||{})},{
+          cancel:function(){setTB("云端连接失败","warn")}
+        });
+        setInterval(function(){if(db)db.once("value",function(sn){pullMerge(sn.val()||{})})},3600000);
+      }catch(e){setTB("云端初始化失败","warn")}
+    };
+    document.head.appendChild(s2);
+  };
+  s.onerror=function(){setTB("云端脚本加载失败","warn")};
+  document.head.appendChild(s);
+}
+function pullMerge(r){
+  var loc=loadLocal();
+  Object.keys(r).forEach(function(d){
+    loc[d]=uniq((loc[d]||[]).concat(r[d].items||[]));
+  });
+  saveLocal(loc);
+  var t=loadToday();if(t&&r[t.date])t.items=uniq((t.items||[]).concat(r[t.date].items||[])),saveToday(t);
+  cloudOK=true;setTB("云端已同步 "+pad(now().getHours())+":"+pad(now().getMinutes()),"ok");
+  render();
+}
+function cloudPush(){
+  if(!db)return;
+  var loc=allHist(),t=loadToday(),out={};
+  Object.keys(loc).forEach(function(d){if(loc[d]&&loc[d].length)out[d]={items:loc[d]}});
+  if(t&&t.items&&t.items.length)out[t.date]={items:t.items};
+  try{db.set(out)}catch(e){}
+}
+
+/* ---------- 时钟（每 10 分钟刷新） ---------- */
+function tickClock(){
+  var d=now();
+  document.getElementById("clock").innerHTML=dstr(d)+" 星期"+wd(d)+"<small>"+pad(d.getHours())+":"+pad(d.getMinutes())+"</small>";
+}
+
+/* ---------- 统计 ---------- */
+function stats(){
+  var h=allHist(),t=loadToday();
+  var done=t?t.items.length:0;
+  document.getElementById("s2").textContent=done+"/"+ITEMS.length;
+  var week=0,d=new Date();
+  for(var i=0;i<7;i++){var k=dstr(d);week+=(h[k]?h[k].length:0);d.setDate(d.getDate()-1)}
+  document.getElementById("s3").textContent=week;
+  var streak=0,d2=new Date();
+  for(;;){var k2=dstr(d2),n=(h[k2]?h[k2].length:0);
+    if(n>0)streak++;else if(k2!==today())break;
+    d2.setDate(d2.getDate()-1);if(streak>3650)break}
+  document.getElementById("s1").textContent=streak;
+}
+
+/* ---------- 渲染 ---------- */
+function render(){
+  if(!ITEMS||!ITEMS.length){document.getElementById("view").innerHTML='<div class="err">打卡项未加载：请确认同目录下有 data.js，或保留内置默认项。</div>';return}
+  checkDay();stats();
+  if(view==="today")rToday();else if(view==="cal")rCal();else rHelp();
+}
+function rToday(){
+  var t=loadToday()||{date:today(),items:[]};
+  var nodes={},order=[];
+  ITEMS.forEach(function(it,i){var nd=it.node||"其他";if(!nodes[nd]){nodes[nd]=[];order.push(nd)}nodes[nd].push(i+1)});
+  var h="";
+  order.forEach(function(nd){
+    var ids=nodes[nd],dn=ids.filter(function(x){return t.items.indexOf(x)>=0}).length;
+    h+='<div class="node"><div class="node-h">'+nd+'<span class="cnt">'+dn+"/"+ids.length+"</span></div>";
+    ids.forEach(function(id){
+      var it=ITEMS[id-1],done=t.items.indexOf(id)>=0;
+      h+='<div class="item'+(done?" done":"")+'" onclick="tog('+id+')">'+
+         '<div class="box">'+(done?"✓":"")+'</div>'+
+         '<div class="nm">'+it.name+'<div class="ds">'+(it.dose||"")+"</div></div></div>";
+    });
+    h+="</div>";
+  });
+  h+='<div class="note"><h4>今日备注</h4><textarea id="nt" placeholder="今天有什么情况，写一行…">'+dayNote(today())+"</textarea></div>";
+  h+='<button class="btn btn-g" onclick="exportJSON()">导出记录(JSON)</button>';
+  h+='<button class="btn btn-d" onclick="clearToday()">清空今天</button>';
+  document.getElementById("view").innerHTML=h;
+  document.getElementById("nt").onchange=function(){setNote(today(),this.value)};
+}
+function tog(id){
+  var t=loadToday()||{date:today(),items:[]};
+  var i=t.items.indexOf(id);if(i>=0)t.items.splice(i,1);else t.items.push(id);
+  saveToday(t);cloudPush();render();
+}
+function clearToday(){if(!confirm("确定清空今天所有勾选？"))return;saveToday({date:today(),items:[]});cloudPush();render()}
+function exportJSON(){
+  var out={history:allHist(),notes:JSON.parse(localStorage.getItem(LS_C)||"{}")};
+  var b=new Blob([JSON.stringify(out,null,2)],{type:"application/json"});
+  var a=document.createElement("a");a.href=URL.createObjectURL(b);a.download="zabeth-"+today()+".json";a.click();
+}
+function rCal(){
+  var h=allHist(),d=new Date();d.setDate(1);
+  var y=d.getFullYear(),m=d.getMonth(),first=new Date(y,m,1).getDay(),days=new Date(y,m+1,0).getDate();
+  var hh='<div class="cal"><div class="cal-h">'+y+" 年 "+(m+1)+" 月</div><div class='cal-g'>";
+  ["日","一","二","三","四","五","六"].forEach(function(w){hh+='<div class="wd">'+w+"</div>"});
+  for(var i=0;i<first;i++)hh+='<div class="day empty"></div>';
+  for(var dd=1;dd<=days;dd++){
+    var k=y+"-"+pad(m+1)+"-"+pad(dd),n=h[k]?h[k].length:0,cls="day";
+    if(k===today())cls+=" today";
+    if(n>=ITEMS.length)cls+=" f";else if(n>0)cls+=" p";else if(k<today())cls+=" n";
+    if(k===selDay)cls+=" sel";
+    hh+='<div class="'+cls+'" onclick="pick(\''+k+'\')">'+dd+"<small>"+n+"</small></div>";
+  }
+  hh+="</div></div>";
+  hh+='<button class="btn btn-g" onclick="exportJSON()">导出记录(JSON)</button>';
+  if(selDay)hh+=dayDetail(selDay);
+  document.getElementById("view").innerHTML=hh;
+}
+function pick(k){selDay=(selDay===k?"":k);render()}
+function dayDetail(k){
+  var ids=dayItems(k);
+  var hh='<div class="node" style="margin-top:12px"><div class="node-h">'+k+" 明细"+'<span class="cnt">'+ids.length+"/"+ITEMS.length+"</span></div>";
+  if(!ids.length)hh+='<div class="item"><div class="nm" style="color:#999">当天无记录</div></div>';
+  ids.forEach(function(id){var it=ITEMS[id-1];
+    hh+='<div class="item"><div class="box" style="background:#43a047;border-color:#43a047">✓</div><div class="nm">'+it.name+'<div class="ds">'+(it.dose||"")+"</div></div></div>";
+  });
+  var nt=dayNote(k);if(nt)hh+='<div style="padding:10px 12px;font-size:13px;color:#666;border-top:1px solid #eee">备注：'+nt+"</div>";
+  return hh+"</div>";
+}
+function rHelp(){
+  var h='<div class="node"><div class="node-h">使用说明</div><div style="padding:12px;font-size:13px;line-height:1.9">';
+  h+="1. 每天按节点勾选，勾上即记录，再点取消。<br>";
+  h+="2. 顶部时钟每 10 分钟刷新，跨零点自动进入新的一天。<br>";
+  h+="3. 总览点任意一天看当天明细，过去日期只读。<br>";
+  h+="4. 补打请在「今日打卡」页面操作。<br>";
+  h+="5. 云端每小时自动拉取一次；你手动勾选会立即推送，多设备保持一致。<br>";
+  h+="6. 记录采用并集合并，只增不减，不会互相覆盖。<br>";
+  h+="7. 导出记录可下载 JSON 备份。</div></div>";
+  document.getElementById("view").innerHTML=h;
+}
+
+/* ---------- 切换标签 ---------- */
+Array.prototype.forEach.call(document.querySelectorAll(".tab"),function(el){
+  el.onclick=function(){
+    document.querySelectorAll(".tab").forEach(function(t){t.classList.remove("on")});
+    el.classList.add("on");view=el.getAttribute("data-v");render();
+  };
+});
+
+/* ---------- 启动 ---------- */
+try{tickClock();render();initCloud();setInterval(tickClock,600000);}catch(e){
+  document.getElementById("view").innerHTML='<div class="err">脚本错误：'+e.message+"</div>";
+}
+</script>
+</body>
+</html>
