@@ -312,6 +312,7 @@ function renderOverview(){
   html+='<div id="dayDetail"></div>';
   box.innerHTML=html;
   if(selectedDay) renderDayDetail(selectedDay);
+}
 
 window.pickDay=function(k){
   selectedDay=k;
@@ -340,15 +341,6 @@ function renderDayDetail(k){
 
 //== add "sync now" button 20261231 01==
 
-  let html=`<div class="cal-detail"><h3>${k} 已完成 ${doneIds.length}/${allTasks.length}</h3>`;
-  if(missIds.length){
-    html+=`<div class="miss">漏：${missIds.map(nameOf).join('、')}</div>`;
-  } else {
-    html+='<div style="color:#16a34a;font-size:14px">全部完成 ✓</div>';
-  }
-  html+='</div>';
-  box.innerHTML=html;
-}
 
 // ========== 说明（README.md） ==========
 let readmeLoaded=false;
