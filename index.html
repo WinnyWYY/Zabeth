@@ -53,6 +53,10 @@ body { font-family:-apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif; ba
 .sync-status { text-align:center; font-size:12px; color:#999; padding:8px; }
 .sync-status.ok { color:#16a34a; }
 .sync-status.err { color:#dc2626; }
+/* start add "update" button*/
+.sync-btn { display:inline-flex; align-items:center; justify-content:center; margin-left:8px; padding:4px 10px; font-size:12px; color:#2563eb; background:#eff6ff; border:1px solid #bfdbfe; border-radius:6px; cursor:pointer; }
+.sync-btn:disabled { opacity:.6; cursor:not-allowed; }
+/* end add "update" button 20261231 01*/
 </style>
 </head>
 <body>
@@ -80,7 +84,12 @@ body { font-family:-apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif; ba
   <div id="tab-readme" class="hidden"><div class="readme" id="readmeBox">加载中…</div></div>
 </div>
 
-<div class="sync-status" id="syncStatus">连接中…</div>
+/* start add "sync now" button */
+<div class="sync-status">
+  <span id="syncStatus">连接中…</span>
+  <button type="button" class="sync-btn" id="btnSyncNow" onclick="syncRecordsNow()">立即同步记录</button>
+</div>
+/* end add "sync now" button 20261231 01*/
 
 <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
@@ -127,6 +136,51 @@ db.ref('records').on('value', snap=>{
 }, err=>{
   setStatus('同步失败：'+err.message,'err');
 });
+/* start add "sync now" button*/
+let isSyncing = false;
+window.syncRecordsNow = async function () {
+  if (isSyncing) return;
+  const btn = $('btnSyncNow');
+  isSyncing = true;
+  if (btn) btn.disabled = true;
+  setStatus('正在同步记录…', '');
+  try {
+    const snap = await db.ref('records').get();
+    const remote = snap.val() || {};
+    const updates = {};
+    let changed = 0;
+
+    Object.keys(records || {}).forEach(day => {
+      const localDay = records[day] || {};
+      const remoteDay = remote[day] || {};
+      Object.keys(localDay).forEach(taskId => {
+        if (localDay[taskId] === true && remoteDay[taskId] !== true) {
+          updates[`${day}/${taskId}`] = true;
+          changed++;
+        }
+      });
+    });
+
+    if (changed > 0) {
+      await db.ref('records').update(updates);
+      const afterSnap = await db.ref('records').get();
+      records = afterSnap.val() || {};
+      renderAll();
+      setStatus(`立即同步完成：已更新 ${changed} 条记录`, 'ok');
+    } else {
+      records = remote;
+      renderAll();
+      const dayCount = Object.keys(remote).length;
+      setStatus(`立即同步完成：云端已是最新（共 ${dayCount} 天记录，0 条新增）`, 'ok');
+    }
+  } catch (err) {
+    setStatus('立即同步失败：' + (err && err.message ? err.message : String(err)), 'err');
+  } finally {
+    isSyncing = false;
+    if (btn) btn.disabled = false;
+  }
+};
+/* end add "sync now" button 20261231 01*/
 
 // ========== Tab 切换 ==========
 document.querySelectorAll('.tab').forEach(t=>{
