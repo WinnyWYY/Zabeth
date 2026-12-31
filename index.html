@@ -53,10 +53,10 @@ body { font-family:-apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif; ba
 .sync-status { text-align:center; font-size:12px; color:#999; padding:8px; }
 .sync-status.ok { color:#16a34a; }
 .sync-status.err { color:#dc2626; }
-<!-- start add "update" button --!>
+<!-- start add "update" button -->
 .sync-btn { display:inline-flex; align-items:center; justify-content:center; margin-left:8px; padding:4px 10px; font-size:12px; color:#2563eb; background:#eff6ff; border:1px solid #bfdbfe; border-radius:6px; cursor:pointer; }
 .sync-btn:disabled { opacity:.6; cursor:not-allowed; }
-<!-- end add "update" button 20261231 01--!>
+<!-- end add "update" button 20261231 01-->
 </style>
 </head>
 <body>
@@ -84,12 +84,12 @@ body { font-family:-apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif; ba
   <div id="tab-readme" class="hidden"><div class="readme" id="readmeBox">加载中…</div></div>
 </div>
 
-<!-- start add "sync now" button --!>
+<!-- start add "sync now" button -->
 <div class="sync-status">
   <span id="syncStatus">连接中…</span>
   <button type="button" class="sync-btn" id="btnSyncNow" onclick="syncRecordsNow()">立即同步记录</button>
 </div>
-/<!-- end add "sync now" button 20261231 01--!>
+<!-- end add "sync now" button 20261231 01-->
 
 <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
@@ -128,7 +128,24 @@ tick(); setInterval(tick,1000);
 // ========== 数据 ==========
 let records = {};   // { "2026-12-30": { taskId: true } }
 let allTasks = [];
-
+<!-- add "sync now" button -->
+function getChecklist() {
+  if (Array.isArray(window.CHECKLIST) && window.CHECKLIST.length) {
+    return window.CHECKLIST;
+  }
+  const items = Array.isArray(window.ITEMS) ? window.ITEMS : [];
+  const map = new Map();
+  items.forEach(item => {
+    const time = item.time || '未定时间';
+    if (!map.has(time)) {
+      map.set(time, { time, name: '用药打卡', items: [] });
+    }
+    map.get(time).items.push(item);
+  });
+  return Array.from(map.values());
+}
+<!-- add "sync now" button 20261231 01 -->
+ 
 db.ref('records').on('value', snap=>{
   records = snap.val() || {};
   setStatus('云端已同步','ok');
@@ -136,7 +153,7 @@ db.ref('records').on('value', snap=>{
 }, err=>{
   setStatus('同步失败：'+err.message,'err');
 });
-<!-- start add "sync now" button--!>
+<!-- start add "sync now" button-->
 let isSyncing = false;
 window.syncRecordsNow = async function () {
   if (isSyncing) return;
@@ -180,7 +197,7 @@ window.syncRecordsNow = async function () {
     if (btn) btn.disabled = false;
   }
 };
-<!-- end add "sync now" button 20261231 01--!>
+<!-- end add "sync now" button 20261231 01-->
 
 // ========== Tab 切换 ==========
 document.querySelectorAll('.tab').forEach(t=>{
@@ -197,11 +214,9 @@ document.querySelectorAll('.tab').forEach(t=>{
 
 // ========== 今日打卡 ==========
 function renderToday(){
-  const box=$('tab-today');
-  const dayRec = records[todayKey]||{};
-  let done=0, total=0;
-  let html='';
-  (window.CHECKLIST||[]).forEach(group=>{
+//== add "sync now" button ==
+ const groups = getChecklist();
+  groups.forEach(group=>{
     html+=`<div class="task-group"><div class="task-group-title">${group.time} ${group.name}</div>`;
     group.items.forEach(item=>{
       total++;
@@ -218,10 +233,9 @@ function renderToday(){
   });
   box.innerHTML=html;
   allTasks=[];
-  (window.CHECKLIST||[]).forEach(g=>g.items.forEach(i=>allTasks.push(i.id||i.name)));
-  $('stToday').textContent=`${done}/${total}`;
+  groups.forEach(g=>g.items.forEach(i=>allTasks.push(i.id||i.name)));
 }
-
+//== add "sync now" button 20261231 01 ==
 window.toggle=function(id){
   const ref=db.ref(`records/${todayKey}/${id}`);
   const cur=(records[todayKey]||{})[id];
@@ -301,17 +315,16 @@ window.pickDay=function(k){
   selectedDay=k;
   renderOverview();
 };
-
+//== add "sync now" button ==
 function renderDayDetail(k){
-  const box=$('dayDetail');
-  const rec=records[k]||{};
-  const doneIds=Object.keys(rec).filter(id=>rec[id]);
-  const missIds=allTasks.filter(id=>!doneIds.includes(id));
-  const nameOf=id=>{
+const nameOf=id=>{
     let n=id;
-    (window.CHECKLIST||[]).forEach(g=>g.items.forEach(i=>{ if((i.id||i.name)===id) n=i.name; }));
+    getChecklist().forEach(g=>g.items.forEach(i=>{ if(String(i.id||i.name)===String(id)) n=i.name; }));
     return n;
   };
+```[cite: 4, 6]
+//== add "sync now" button 20261231 01==
+
   let html=`<div class="cal-detail"><h3>${k} 已完成 ${doneIds.length}/${allTasks.length}</h3>`;
   if(missIds.length){
     html+=`<div class="miss">漏：${missIds.map(nameOf).join('、')}</div>`;
