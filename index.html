@@ -41,7 +41,7 @@ body { font-family:-apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif; ba
 .readme h1,.readme h2,.readme h3 { margin:14px 0 8px; }
 .readme ul { padding-left:20px; }
 .readme code { background:#f3f4f6; padding:2px 5px; border-radius:4px; font-size:13px; }
-/* 打卡列表 */
+/* 打卡列表  start add "update" button*/
 .task-group { background:#fff; border-radius:10px; margin-bottom:12px; overflow:hidden; box-shadow:0 1px 3px rgba(0,0,0,.06); }
 .task-group-title { padding:12px 14px; font-weight:600; font-size:15px; background:#f8fafc; border-bottom:1px solid #eee; }
 .task-item { display:flex; align-items:center; padding:12px 14px; border-bottom:1px solid #f0f0f0; }
@@ -53,10 +53,8 @@ body { font-family:-apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif; ba
 .sync-status { text-align:center; font-size:12px; color:#999; padding:8px; }
 .sync-status.ok { color:#16a34a; }
 .sync-status.err { color:#dc2626; }
-<!-- start add "update" button -->
 .sync-btn { display:inline-flex; align-items:center; justify-content:center; margin-left:8px; padding:4px 10px; font-size:12px; color:#2563eb; background:#eff6ff; border:1px solid #bfdbfe; border-radius:6px; cursor:pointer; }
 .sync-btn:disabled { opacity:.6; cursor:not-allowed; }
-<!-- end add "update" button 20261231 01-->
 </style>
 </head>
 <body>
@@ -128,7 +126,7 @@ tick(); setInterval(tick,1000);
 // ========== 数据 ==========
 let records = {};   // { "2026-12-30": { taskId: true } }
 let allTasks = [];
-<!-- add "sync now" button -->
+//-- add "sync now" button --
 function getChecklist() {
   if (Array.isArray(window.CHECKLIST) && window.CHECKLIST.length) {
     return window.CHECKLIST;
@@ -144,7 +142,7 @@ function getChecklist() {
   });
   return Array.from(map.values());
 }
-<!-- add "sync now" button 20261231 01 -->
+//-- add "sync now" button 20261231 01 --
  
 db.ref('records').on('value', snap=>{
   records = snap.val() || {};
@@ -153,7 +151,7 @@ db.ref('records').on('value', snap=>{
 }, err=>{
   setStatus('同步失败：'+err.message,'err');
 });
-<!-- start add "sync now" button-->
+//-- start add "sync now" button--
 let isSyncing = false;
 window.syncRecordsNow = async function () {
   if (isSyncing) return;
@@ -197,7 +195,7 @@ window.syncRecordsNow = async function () {
     if (btn) btn.disabled = false;
   }
 };
-<!-- end add "sync now" button 20261231 01-->
+//-- end add "sync now" button 20261231 01-->
 
 // ========== Tab 切换 ==========
 document.querySelectorAll('.tab').forEach(t=>{
@@ -213,9 +211,13 @@ document.querySelectorAll('.tab').forEach(t=>{
 });
 
 // ========== 今日打卡 ==========
-function renderToday(){
 //== add "sync now" button ==
- const groups = getChecklist();
+function renderToday(){
+  const box=$('tab-today');
+  const dayRec = records[todayKey]||{};
+  let done=0, total=0;
+  let html='';
+  const groups = getChecklist();
   groups.forEach(group=>{
     html+=`<div class="task-group"><div class="task-group-title">${group.time} ${group.name}</div>`;
     group.items.forEach(item=>{
@@ -234,6 +236,7 @@ function renderToday(){
   box.innerHTML=html;
   allTasks=[];
   groups.forEach(g=>g.items.forEach(i=>allTasks.push(i.id||i.name)));
+  $('stToday').textContent=`${done}/${total}`;
 }
 //== add "sync now" button 20261231 01 ==
 window.toggle=function(id){
@@ -317,12 +320,25 @@ window.pickDay=function(k){
 };
 //== add "sync now" button ==
 function renderDayDetail(k){
-const nameOf=id=>{
+  const box=$('dayDetail');
+  const rec=records[k]||{};
+  const doneIds=Object.keys(rec).filter(id=>rec[id]);
+  const missIds=allTasks.filter(id=>!doneIds.includes(id));
+  const nameOf=id=>{
     let n=id;
     getChecklist().forEach(g=>g.items.forEach(i=>{ if(String(i.id||i.name)===String(id)) n=i.name; }));
     return n;
   };
-```[cite: 4, 6]
+  let html=`<div class="cal-detail"><h3>${k} 已完成 ${doneIds.length}/${allTasks.length}</h3>`;
+  if(missIds.length){
+    html+=`<div class="miss">漏：${missIds.map(nameOf).join('、')}</div>`;
+  } else {
+    html+='<div style="color:#16a34a;font-size:14px">全部完成 ✓</div>';
+  }
+  html+='</div>';
+  box.innerHTML=html;
+}
+
 //== add "sync now" button 20261231 01==
 
   let html=`<div class="cal-detail"><h3>${k} 已完成 ${doneIds.length}/${allTasks.length}</h3>`;
