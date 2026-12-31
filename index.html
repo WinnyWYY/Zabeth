@@ -1,270 +1,299 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>每日打卡</title>
-  <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-    body { background-color: #f5f6f7; color: #333; padding-bottom: 60px; }
-    
-    /* 顶部状态栏 */
-    .header { background: #fff; padding: 15px; text-align: center; border-bottom: 1px solid #eee; }
-    .date-display { font-size: 18px; font-weight: bold; margin-top: 5px; }
-    .time-display { font-size: 14px; color: #999; }
-    
-    /* 统计卡片 */
-    .stats { display: flex; justify-content: space-between; padding: 15px; background: #fff; margin-bottom: 10px; }
-    .stat-item { text-align: center; flex: 1; }
-    .stat-num { font-size: 20px; font-weight: bold; color: #007aff; }
-    .stat-label { font-size: 12px; color: #666; margin-top: 4px; }
-    
-    /* 主标签栏 */
-    .main-tabs { display: flex; background: #fff; border-bottom: 1px solid #eee; }
-    .main-tab { flex: 1; text-align: center; padding: 12px 0; font-size: 15px; color: #666; cursor: pointer; }
-    .main-tab.active { color: #007aff; border-bottom: 2px solid #007aff; font-weight: bold; }
-    
-    /* 次级时间标签栏 */
-    .time-tab-bar { display: flex; background: #fff; border-bottom: 1px solid #eee; overflow-x: auto; white-space: nowrap; -webkit-overflow-scrolling: touch; }
-    .time-tab-bar::-webkit-scrollbar { display: none; }
-    .time-tab { padding: 10px 15px; font-size: 14px; color: #666; cursor: pointer; border-bottom: 2px solid transparent; }
-    .time-tab.active { color: #007aff; border-bottom-color: #007aff; font-weight: bold; }
-    
-    /* 打卡列表 */
-    .content-area { padding: 15px; }
-    .time-content { display: none; }
-    .time-content.active { display: block; }
-    
-    .check-item { background: #fff; padding: 15px; border-radius: 8px; margin-bottom: 10px; display: flex; align-items: flex-start; box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
-    .check-item input[type="checkbox"] { width: 20px; height: 20px; margin-right: 12px; margin-top: 2px; accent-color: #007aff; }
-    .item-info { flex: 1; }
-    .item-name { font-size: 16px; font-weight: 500; }
-    .item-note { font-size: 13px; color: #999; margin-top: 4px; line-height: 1.4; }
-    
-    /* 完成状态样式 */
-    .check-item.checked .item-name { text-decoration: line-through; color: #999; }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>每日打卡</title>
+<style>
+* { margin:0; padding:0; box-sizing:border-box; }
+body { font-family:-apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif; background:#f5f7fa; padding-bottom:70px; }
+.header { background:#fff; padding:16px; text-align:center; border-bottom:1px solid #eee; }
+.header h1 { font-size:18px; color:#333; }
+.header .time { font-size:13px; color:#999; margin-top:4px; }
+.stats { display:flex; gap:10px; padding:12px; }
+.stat-card { flex:1; background:#fff; border-radius:10px; padding:14px 8px; text-align:center; box-shadow:0 1px 3px rgba(0,0,0,.06); }
+.stat-card .num { font-size:22px; font-weight:700; color:#2563eb; }
+.stat-card .label { font-size:12px; color:#888; margin-top:4px; }
+.tabs { display:flex; background:#fff; border-bottom:1px solid #eee; position:sticky; top:0; z-index:10; }
+.tab { flex:1; text-align:center; padding:12px; font-size:15px; color:#666; cursor:pointer; border-bottom:2px solid transparent; }
+.tab.active { color:#2563eb; border-bottom-color:#2563eb; font-weight:600; }
+.content { padding:12px; }
+.hidden { display:none; }
+/* 总览 */
+.overview-hint { background:#eef2ff; color:#4b5563; font-size:13px; padding:10px 12px; border-radius:8px; margin-bottom:12px; line-height:1.5; }
+.cal-week { background:#fff; border-radius:10px; margin-bottom:10px; overflow:hidden; box-shadow:0 1px 3px rgba(0,0,0,.06); }
+.cal-row { display:flex; }
+.cal-cell { flex:1; text-align:center; padding:8px 2px; border-right:1px solid #f0f0f0; border-bottom:1px solid #f0f0f0; font-size:13px; }
+.cal-cell:last-child { border-right:none; }
+.cal-head { background:#fafafa; color:#666; font-weight:600; padding:6px; }
+.cal-day { cursor:pointer; min-height:44px; }
+.cal-day.today { background:#fef3c7; }
+.cal-day.selected { outline:2px solid #2563eb; outline-offset:-2px; }
+.cal-day.future { color:#ccc; }
+.cal-day .dnum { font-weight:600; }
+.cal-day .dstat { font-size:11px; color:#999; margin-top:2px; }
+.cal-day .dstat.done { color:#16a34a; }
+.cal-detail { background:#fff; border-radius:10px; padding:14px; margin-top:12px; box-shadow:0 1px 3px rgba(0,0,0,.06); }
+.cal-detail h3 { font-size:15px; margin-bottom:8px; }
+.cal-detail .miss { font-size:13px; color:#dc2626; line-height:1.7; }
+/* 说明 */
+.readme { background:#fff; border-radius:10px; padding:16px; line-height:1.8; font-size:14px; color:#333; }
+.readme h1,.readme h2,.readme h3 { margin:14px 0 8px; }
+.readme ul { padding-left:20px; }
+.readme code { background:#f3f4f6; padding:2px 5px; border-radius:4px; font-size:13px; }
+/* 打卡列表 */
+.task-group { background:#fff; border-radius:10px; margin-bottom:12px; overflow:hidden; box-shadow:0 1px 3px rgba(0,0,0,.06); }
+.task-group-title { padding:12px 14px; font-weight:600; font-size:15px; background:#f8fafc; border-bottom:1px solid #eee; }
+.task-item { display:flex; align-items:center; padding:12px 14px; border-bottom:1px solid #f0f0f0; }
+.task-item:last-child { border-bottom:none; }
+.task-check { width:22px; height:22px; border:2px solid #d1d5db; border-radius:5px; margin-right:12px; flex-shrink:0; display:flex; align-items:center; justify-content:center; cursor:pointer; }
+.task-check.checked { background:#2563eb; border-color:#2563eb; color:#fff; font-size:14px; }
+.task-name { flex:1; font-size:14px; }
+.task-note { font-size:12px; color:#999; margin-left:8px; }
+.sync-status { text-align:center; font-size:12px; color:#999; padding:8px; }
+.sync-status.ok { color:#16a34a; }
+.sync-status.err { color:#dc2626; }
+</style>
 </head>
 <body>
 
-  <!-- 顶部状态 -->
-  <div class="header">
-    <div id="init-status" style="color: #ff9500; font-size: 14px;">初始化中...</div>
-    <div class="date-display" id="current-date">加载中...</div>
-    <div class="time-display" id="current-time">--:--</div>
-  </div>
+<div class="header">
+  <h1 id="hdrDate">—</h1>
+  <div class="time" id="hdrTime">—</div>
+</div>
 
-  <!-- 统计数据 -->
-  <div class="stats">
-    <div class="stat-item">
-      <div class="stat-num" id="stat-streak">0</div>
-      <div class="stat-label">连续打卡(天)</div>
-    </div>
-    <div class="stat-item">
-      <div class="stat-num" id="stat-today">0/0</div>
-      <div class="stat-label">今日完成</div>
-    </div>
-    <div class="stat-item">
-      <div class="stat-num" id="stat-week">0</div>
-      <div class="stat-label">本周已打(项)</div>
-    </div>
-  </div>
+<div class="stats">
+  <div class="stat-card"><div class="num" id="stStreak">0</div><div class="label">连续打卡(天)</div></div>
+  <div class="stat-card"><div class="num" id="stToday">0/0</div><div class="label">今日完成</div></div>
+  <div class="stat-card"><div class="num" id="stWeek">0</div><div class="label">本周已打(项)</div></div>
+</div>
 
-  <!-- 主标签栏 -->
-  <div class="main-tabs">
-    <div class="main-tab active" onclick="switchMainTab('checkin')">今日打卡</div>
-    <div class="main-tab" onclick="switchMainTab('overview')">总览</div>
-    <div class="main-tab" onclick="switchMainTab('notes')">说明</div>
-  </div>
+<div class="tabs">
+  <div class="tab active" data-tab="today">今日打卡</div>
+  <div class="tab" data-tab="overview">总览</div>
+  <div class="tab" data-tab="readme">说明</div>
+</div>
 
-  <!-- 今日打卡内容区 -->
-  <div id="tab-checkin" class="tab-content active">
-    <!-- 次级时间标签 -->
-    <div class="time-tab-bar" id="time-tab-bar"></div>
-    <!-- 次级内容区 -->
-    <div class="content-area" id="time-content-area"></div>
-  </div>
+<div class="content">
+  <div id="tab-today"></div>
+  <div id="tab-overview" class="hidden"></div>
+  <div id="tab-readme" class="hidden"><div class="readme" id="readmeBox">加载中…</div></div>
+</div>
 
-  <!-- 其他标签页占位 -->
-  <div id="tab-overview" class="tab-content" style="display:none; padding: 20px; text-align: center; color: #999;">总览功能开发中...</div>
-  <div id="tab-notes" class="tab-content" style="display:none; padding: 20px; text-align: center; color: #999;">说明功能开发中...</div>
+<div class="sync-status" id="syncStatus">连接中…</div>
 
-  <!-- 引入 Firebase SDK (请确保替换为你自己的配置) -->
-  <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
-  
-  <!-- 引入你的 data.js -->
-  <script src="data.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
+<script src="data.js"></script>
+<script>
+// ========== Firebase 配置 ==========
+const firebaseConfig = {
+  apiKey: "AIzaSyDaE8IwlYkpCYcMV2_BbXnzoMhzRf49LZE",
+  authDomain: "zabeth-chklist.firebaseapp.com",
+  databaseURL: "https://zabeth-chklist-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "zabeth-chklist",
+  storageBucket: "zabeth-chklist.appspot.com",
+  messagingSenderId: "193528694432",
+  appId: "1:193528694432:web:feaeed4aeed0e2e69aebc5"
+};
+firebase.initializeApp(firebaseConfig);
+const db = firebase.database();
 
-  <script>
-    // ==========================================
-    // 1. Firebase 初始化配置 (请替换为你自己的配置)
-    // ==========================================
-    const firebaseConfig = {
-      apiKey: "AIzaSyDaE8IwlYkpCYcMV2_BbXnzoMhzRf49LZE",
-      authDomain: "zabeth-chklist.firebaseapp.com",
-      databaseURL: "https://zabeth-chklist-default-rtdb.asia-southeast1.firebasedatabase.app",
-      projectId: "zabeth-chklist",
-      storageBucket: "zabeth-chklist.appspot.com",
-      messagingSenderId: "193528694432",
-      appId: "1:193528694432:web:feaeed4aeed0e2e69aebc5"
-    };
-    
-    // 初始化 Firebase
-    if (!firebase.apps.length) {
-      firebase.initializeApp(firebaseConfig);
-    }
-    const db = firebase.database();
-    const todayStr = new Date().toISOString().split('T')[0]; // 格式 YYYY-MM-DD
-    const dbRef = db.ref('zabeth-chklist/' + todayStr);
+// ========== 工具 ==========
+const $ = id => document.getElementById(id);
+const pad = n => String(n).padStart(2,'0');
+const fmt = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const today = new Date();
+const todayKey = fmt(today);
 
-    // ==========================================
-    // 2. 页面初始化与渲染逻辑
-    // ==========================================
-    document.addEventListener('DOMContentLoaded', () => {
-      updateClock();
-      setInterval(updateClock, 1000);
-      
-      // 从 data.js 获取清单
-      if (typeof window.ITEMS !== 'undefined' && window.ITEMS.length > 0) {
-        renderChecklist(window.ITEMS);
-        loadCloudData(); // 加载云端今日数据
-      } else {
-        document.getElementById('init-status').innerText = "错误：未找到 data.js 或清单为空";
-        document.getElementById('init-status').style.color = "red";
-      }
+function setStatus(msg, cls){ const el=$('syncStatus'); el.textContent=msg; el.className='sync-status '+(cls||''); }
+
+// ========== 头部时间 ==========
+function tick(){
+  const n=new Date();
+  $('hdrDate').textContent=`${n.getFullYear()}年${n.getMonth()+1}月${n.getDate()}日星期${'日一二三四五六'[n.getDay()]}`;
+  $('hdrTime').textContent=`${pad(n.getHours())}:${pad(n.getMinutes())}`;
+}
+tick(); setInterval(tick,1000);
+
+// ========== 数据 ==========
+let records = {};   // { "2026-12-30": { taskId: true } }
+let allTasks = [];
+
+db.ref('records').on('value', snap=>{
+  records = snap.val() || {};
+  setStatus('云端已同步','ok');
+  renderAll();
+}, err=>{
+  setStatus('同步失败：'+err.message,'err');
+});
+
+// ========== Tab 切换 ==========
+document.querySelectorAll('.tab').forEach(t=>{
+  t.onclick=()=>{
+    document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));
+    t.classList.add('active');
+    ['today','overview','readme'].forEach(k=>{
+      $('tab-'+k).classList.toggle('hidden', k!==t.dataset.tab);
     });
+    if(t.dataset.tab==='overview') renderOverview();
+    if(t.dataset.tab==='readme') loadReadme();
+  };
+});
 
-    // 更新顶部时间
-    function updateClock() {
-      const now = new Date();
-      const options = { year: 'numeric', month: '2-digit', day: '2-digit', weekday: 'long' };
-      document.getElementById('current-date').innerText = now.toLocaleDateString('zh-CN', options).replace(/\//g, '-');
-      document.getElementById('current-time').innerText = now.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' });
+// ========== 今日打卡 ==========
+function renderToday(){
+  const box=$('tab-today');
+  const dayRec = records[todayKey]||{};
+  let done=0, total=0;
+  let html='';
+  (window.CHECKLIST||[]).forEach(group=>{
+    html+=`<div class="task-group"><div class="task-group-title">${group.time} ${group.name}</div>`;
+    group.items.forEach(item=>{
+      total++;
+      const id=item.id||item.name;
+      const on=!!dayRec[id];
+      if(on)done++;
+      html+=`<div class="task-item">
+        <div class="task-check ${on?'checked':''}" onclick="toggle('${id}')">${on?'✓':''}</div>
+        <div class="task-name">${item.name}</div>
+        ${item.note?`<div class="task-note">${item.note}</div>`:''}
+      </div>`;
+    });
+    html+='</div>';
+  });
+  box.innerHTML=html;
+  allTasks=[];
+  (window.CHECKLIST||[]).forEach(g=>g.items.forEach(i=>allTasks.push(i.id||i.name)));
+  $('stToday').textContent=`${done}/${total}`;
+}
+
+window.toggle=function(id){
+  const ref=db.ref(`records/${todayKey}/${id}`);
+  const cur=(records[todayKey]||{})[id];
+  if(cur) ref.remove(); else ref.set(true);
+};
+
+// ========== 统计 ==========
+function renderStats(){
+  // 连续天数
+  let streak=0;
+  for(let i=0;i<365;i++){
+    const d=new Date(today); d.setDate(d.getDate()-i);
+    const k=fmt(d);
+    const rec=records[k];
+    if(rec && Object.keys(rec).length>0) streak++;
+    else if(i>0) break;
+  }
+  $('stStreak').textContent=streak;
+  // 本周
+  const dow=(today.getDay()+6)%7; // 周一=0
+  let week=0;
+  for(let i=0;i<=dow;i++){
+    const d=new Date(today); d.setDate(d.getDate()-i);
+    const rec=records[fmt(d)];
+    if(rec) week+=Object.keys(rec).length;
+  }
+  $('stWeek').textContent=week;
+}
+
+// ========== 总览（12月16版） ==========
+let selectedDay=null;
+function renderOverview(){
+  const box=$('tab-overview');
+  // 生成三周：上周、本周、下周
+  const dow=(today.getDay()+6)%7;
+  const monday=new Date(today); monday.setDate(today.getDate()-dow);
+  const weeks=[];
+  for(let w=-1;w<=1;w++){
+    const row=[];
+    for(let d=0;d<7;d++){
+      const dt=new Date(monday); dt.setDate(monday.getDate()+w*7+d);
+      row.push(dt);
     }
+    weeks.push(row);
+  }
+  let html=`<div class="overview-hint">点任意一天查看当天明细。过去日期只读，补打请回「今日打卡」。</div>`;
+  html+='<div class="cal-week">';
+  weeks.forEach(row=>{
+    html+='<div class="cal-row">';
+    '日一二三四五六'.split('').forEach(w=>html+=`<div class="cal-cell cal-head">${w}</div>`);
+    html+='</div><div class="cal-row">';
+    row.forEach(dt=>{
+      const k=fmt(dt);
+      const rec=records[k];
+      const cnt=rec?Object.keys(rec).length:0;
+      const isToday=k===todayKey;
+      const isFuture=dt>today;
+      const sel=selectedDay===k;
+      let stat='—';
+      if(isFuture) stat='';
+      else if(cnt>0) stat=`<span class="dstat done">${cnt}✓</span>`;
+      else stat='<span class="dstat">✗</span>';
+      html+=`<div class="cal-cell cal-day ${isToday?'today':''} ${sel?'selected':''} ${isFuture?'future':''}" onclick="pickDay('${k}')">
+        <div class="dnum">${dt.getDate()}</div>${stat}
+        ${isToday?'<div class="dstat">今天</div>':''}
+      </div>`;
+    });
+    html+='</div>';
+  });
+  html+='</div>';
+  html+='<div id="dayDetail"></div>';
+  box.innerHTML=html;
+  if(selectedDay) renderDayDetail(selectedDay);
+}
 
-    // 渲染打卡清单（按时间分组）
-    function renderChecklist(items) {
-      const tabBar = document.getElementById('time-tab-bar');
-      const contentArea = document.getElementById('time-content-area');
-      
-      // 按时间分组
-      const grouped = items.reduce((acc, item) => {
-        if (!acc[item.time]) acc[item.time] = [];
-        acc[item.time].push(item);
-        return acc;
-      }, {});
+window.pickDay=function(k){
+  selectedDay=k;
+  renderOverview();
+};
 
-      let isFirst = true;
-      for (const [time, list] of Object.entries(grouped)) {
-        const tabId = 'tab-' + time.replace(':', '');
-        const contentId = 'content-' + time.replace(':', '');
+function renderDayDetail(k){
+  const box=$('dayDetail');
+  const rec=records[k]||{};
+  const doneIds=Object.keys(rec).filter(id=>rec[id]);
+  const missIds=allTasks.filter(id=>!doneIds.includes(id));
+  const nameOf=id=>{
+    let n=id;
+    (window.CHECKLIST||[]).forEach(g=>g.items.forEach(i=>{ if((i.id||i.name)===id) n=i.name; }));
+    return n;
+  };
+  let html=`<div class="cal-detail"><h3>${k} 已完成 ${doneIds.length}/${allTasks.length}</h3>`;
+  if(missIds.length){
+    html+=`<div class="miss">漏：${missIds.map(nameOf).join('、')}</div>`;
+  } else {
+    html+='<div style="color:#16a34a;font-size:14px">全部完成 ✓</div>';
+  }
+  html+='</div>';
+  box.innerHTML=html;
+}
 
-        // 生成次级标签
-        const tab = document.createElement('div');
-        tab.className = `time-tab ${isFirst ? 'active' : ''}`;
-        tab.id = tabId;
-        tab.innerText = time;
-        tab.onclick = () => switchTimeTab(time);
-        tabBar.appendChild(tab);
+// ========== 说明（README.md） ==========
+let readmeLoaded=false;
+function loadReadme(){
+  if(readmeLoaded) return;
+  fetch('README.md')
+    .then(r=>r.ok?r.text():Promise.reject('404'))
+    .then(md=>{
+      $('readmeBox').innerHTML=mdToHtml(md);
+      readmeLoaded=true;
+    })
+    .catch(()=>{ $('readmeBox').textContent='未找到 README.md，请确认文件已上传到仓库根目录。'; });
+}
+function mdToHtml(md){
+  return md
+    .replace(/^### (.*)$/gm,'<h3>$1</h3>')
+    .replace(/^## (.*)$/gm,'<h2>$1</h2>')
+    .replace(/^# (.*)$/gm,'<h1>$1</h1>')
+    .replace(/\*\*(.+?)\*\*/g,'<b>$1</b>')
+    .replace(/`(.+?)`/g,'<code>$1</code>')
+    .replace(/^- (.*)$/gm,'<li>$1</li>')
+    .replace(/(<li>.*<\/li>\n?)+/g,m=>'<ul>'+m+'</ul>')
+    .replace(/\n{2,}/g,'<br><br>');
+}
 
-        // 生成次级内容
-        const content = document.createElement('div');
-        content.className = `time-content ${isFirst ? 'active' : ''}`;
-        content.id = contentId;
-        
-        list.forEach(item => {
-          content.innerHTML += `
-            <div class="check-item" id="item-wrap-${item.id}">
-              <input type="checkbox" id="item-${item.id}" onchange="toggleItem(${item.id}, this.checked)">
-              <div class="item-info">
-                <div class="item-name">${item.name}</div>
-                <div class="item-note">${item.note || ''}</div>
-              </div>
-            </div>
-          `;
-        });
-        
-        contentArea.appendChild(content);
-        isFirst = false;
-      }
-
-      // 渲染完毕，移除“初始化中”提示
-      const initStatus = document.getElementById('init-status');
-      if (initStatus) initStatus.remove();
-      
-      updateStats();
-    }
-
-    // ==========================================
-    // 3. 交互与云端同步逻辑
-    // ==========================================
-    
-    // 切换主标签
-    function switchMainTab(tabName) {
-      document.querySelectorAll('.main-tab').forEach(t => t.classList.remove('active'));
-      document.querySelectorAll('.tab-content').forEach(c => c.style.display = 'none');
-      event.target.classList.add('active');
-      document.getElementById('tab-' + tabName).style.display = 'block';
-    }
-
-    // 切换次级时间标签
-    function switchTimeTab(time) {
-      document.querySelectorAll('.time-tab').forEach(t => t.classList.remove('active'));
-      document.querySelectorAll('.time-content').forEach(c => c.classList.remove('active'));
-      
-      document.getElementById('tab-' + time.replace(':', '')).classList.add('active');
-      document.getElementById('content-' + time.replace(':', '')).classList.add('active');
-    }
-
-    // 勾选打卡项
-    function toggleItem(id, isChecked) {
-      const wrap = document.getElementById(`item-wrap-${id}`);
-      if (isChecked) {
-        wrap.classList.add('checked');
-      } else {
-        wrap.classList.remove('checked');
-      }
-      
-      // 更新本地统计
-      updateStats();
-      
-      // 同步到 Firebase
-      const updateData = {};
-      updateData[id] = isChecked;
-      dbRef.update(updateData).then(() => {
-        console.log('云端同步成功');
-      }).catch(error => {
-        console.error('云端同步失败:', error);
-        alert("同步失败，请检查网络或数据库规则！");
-      });
-    }
-
-    // 加载云端今日数据
-    function loadCloudData() {
-      dbRef.once('value').then(snapshot => {
-        const data = snapshot.val();
-        if (data) {
-          for (const [id, isChecked] of Object.entries(data)) {
-            const checkbox = document.getElementById(`item-${id}`);
-            if (checkbox && isChecked) {
-              checkbox.checked = true;
-              document.getElementById(`item-wrap-${id}`).classList.add('checked');
-            }
-          }
-          updateStats();
-        }
-      });
-    }
-
-    // 更新统计数据 (简化版，仅计算今日)
-    function updateStats() {
-      const total = window.ITEMS.length;
-      const checked = document.querySelectorAll('.check-item input:checked').length;
-      document.getElementById('stat-today').innerText = `${checked}/${total}`;
-      
-      // 连续打卡和本周统计需要更复杂的逻辑，此处暂留空或从云端拉取
-    }
-  </script>
+// ========== 主渲染 ==========
+function renderAll(){ renderToday(); renderStats(); }
+</script>
 </body>
 </html>
